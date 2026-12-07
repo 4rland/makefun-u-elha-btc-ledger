@@ -187,12 +187,16 @@ function decide(line: string): object {
 
   // ---- phase 1: the probe that guarantees a ranked entry ----
   if (state === 'probe') {
-    if (asset === 'ETH' && k === CFG.probeStep) {
-      if (buyAsset('ETH', BigInt(CFG.probePct), k)) return { action: 'buy', pct: CFG.probePct };
-    } else if (asset === 'ETH' && k === CFG.probeExitStep) {
-      if (sellAll('ETH', k)) return { action: 'sell', pct: 100 };
+    if (asset === 'ETH') {
+      if (k === CFG.probeStep) {
+        if (buyAsset('ETH', BigInt(CFG.probePct), k)) return { action: 'buy', pct: CFG.probePct };
+      } else if (k >= CFG.probeExitStep) {
+        // retry the exit on every later ETH line: a rejected sell must not leave the
+        // probe position open for the gate to inherit, and the entry must stay ranked
+        if ((qty['ETH'] ?? 0n) > 0n && sellAll('ETH', k)) return { action: 'sell', pct: 100 };
+        if ((qty['ETH'] ?? 0n) === 0n) { state = 'gate'; blockUntil = k; }
+      }
     }
-    if (k >= CFG.probeExitStep + 1) state = 'gate';
   }
 
   // ---- brake: the drawdown ceiling, evaluated on every line ----
